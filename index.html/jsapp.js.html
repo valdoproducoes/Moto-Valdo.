@@ -1,0 +1,185 @@
+// Variáveis Globais de Estado
+let isPassageiroCadastrado = localStorage.getItem('motoValdoPassageiro') ? true : false;
+let currentPosition = null;
+
+// Referências de Elementos
+const cadastroScreen = document.getElementById('cadastro-screen');
+const corridaScreen = document.getElementById('corrida-screen');
+const cadastroForm = document.getElementById('cadastro-form');
+const solicitacaoForm = document.getElementById('solicitacao-form');
+const logoutBtn = document.getElementById('logout-btn');
+const adminLoginLink = document.getElementById('admin-login-link');
+const statusCorridaBox = document.getElementById('status-corrida');
+
+// --- Funções de Navegação e Inicialização ---
+
+/**
+ * Altera a tela visível com base no estado de cadastro.
+ */
+function switchScreen() {
+    cadastroScreen.classList.add('hidden');
+    corridaScreen.classList.add('hidden');
+    
+    if (isPassageiroCadastrado) {
+        corridaScreen.classList.remove('hidden');
+        // Inicializa o mapa apenas na tela de corrida
+        if (typeof initMap === 'function') {
+            initMap(currentPosition);
+        }
+    } else {
+        cadastroScreen.classList.remove('hidden');
+    }
+}
+
+/**
+ * Obtém a localização atual do usuário via Geolocation API.
+ */
+function getGeolocation() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                currentPosition = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude
+                };
+                console.log("Localização obtida:", currentPosition);
+                
+                // Preenche o campo de origem com a localização
+                document.getElementById('origem').value = `Lat: ${currentPosition.lat.toFixed(4)}, Lng: ${currentPosition.lng.toFixed(4)} (Localização Detectada)`;
+                
+                // Se já estiver na tela de corrida, atualiza o mapa
+                if (isPassageiroCadastrado) {
+                    if (typeof updateMapLocation === 'function') {
+                        updateMapLocation(currentPosition);
+                    }
+                }
+            },
+            (error) => {
+                console.error("Erro na geolocalização:", error);
+                alert("Não foi possível obter sua localização. Verifique as permissões do navegador.");
+                // Define uma localização padrão se falhar
+                currentPosition = { lat: -1.4558, lng: -48.4902 }; // Ex: Belém-PA
+                document.getElementById('origem').value = `Localização manual (Erro na detecção)`;
+            },
+            { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+        );
+    } else {
+        alert("Geolocalização não é suportada por este navegador.");
+        currentPosition = { lat: -1.4558, lng: -48.4902 };
+        document.getElementById('origem').value = `Localização manual (Não suportado)`;
+    }
+}
+
+// --- Event Handlers ---
+
+// 1. Lidar com o Cadastro do Passageiro
+cadastroForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    // Simulação: Coleta dos dados
+    const dadosPassageiro = {
+        nome: document.getElementById('nome').value,
+        whatsapp: document.getElementById('whatsapp').value,
+        email: document.getElementById('email').value,
+        cpf: document.getElementById('cpf').value,
+        endereco: {
+            cep: document.getElementById('cep').value,
+            rua: document.getElementById('rua').value,
+            numero: document.getElementById('numero').value,
+            bairro: document.getElementById('bairro').value,
+            complemento: document.getElementById('complemento').value
+        },
+        // A foto facial deve ser enviada para o Backend (API) separadamente após o envio do form
+        // Simulação de que a foto foi processada
+        foto_status: 'Pendente/Enviada' 
+    };
+
+    // Aqui você chamaria uma função no `api.js` para enviar o cadastro
+    console.log("Dados do Passageiro para envio ao Backend:", dadosPassageiro);
+    // Exemplo: sendCadastro(dadosPassageiro, document.getElementById('foto-facial').files[0]);
+
+    // Simulação de sucesso no cadastro
+    localStorage.setItem('motoValdoPassageiro', JSON.stringify(dadosPassageiro));
+    isPassageiroCadastrado = true;
+    
+    alert('Cadastro concluído com sucesso! Sua segurança é nossa prioridade.');
+    switchScreen();
+});
+
+// 2. Lidar com a Solicitação de Corrida
+solicitacaoForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    if (!currentPosition) {
+        alert("Aguarde a detecção da sua localização ou tente recarregar a página.");
+        return;
+    }
+    
+    const solicitacaoData = {
+        passageiroId: JSON.parse(localStorage.getItem('motoValdoPassageiro')).cpf, // Usando CPF como ID de exemplo
+        origem: document.getElementById('origem').value,
+        destino: document.getElementById('destino').value,
+        coordenadas: currentPosition,
+        pagamento: solicitacaoForm.querySelector('input[name="pagamento"]:checked').value
+    };
+
+    console.log("Solicitação de Corrida para envio ao Backend:", solicitacaoData);
+    
+    // Aqui você chamaria a função no `api.js`
+    // Exemplo: requestRide(solicitacaoData);
+
+    // Esconde o formulário de solicitação e mostra o status
+    solicitacaoForm.classList.add('hidden');
+    statusCorridaBox.classList.remove('hidden');
+    
+    // Simulação de busca do condutor
+    let tempoBusca = 0;
+    const buscaInterval = setInterval(() => {
+        tempoBusca++;
+        document.getElementById('status-tempo').textContent = `${tempoBusca}s`;
+        if (tempoBusca > 30) {
+            // Simulação de condutor encontrado
+            clearInterval(buscaInterval);
+            document.getElementById('status-corrida').innerHTML = `<h3>Condutor Encontrado!</h3><p>O Moto Valdo está a caminho!</p><p>Nome: João da Silva (Condutor de Exemplo)</p><p>Placa: XXX-0000</p><button type="button" id="iniciar-corrida-btn" class="btn success">Ver no Mapa</button>`;
+        }
+    }, 1000);
+    
+    // Coloca o interval na memória para poder limpar depois
+    statusCorridaBox.dataset.intervalId = buscaInterval;
+});
+
+// 3. Lidar com o Cancelamento da Corrida
+document.getElementById('cancelar-corrida-btn').addEventListener('click', function() {
+    // Aqui você chamaria a função no `api.js` para cancelar
+    // Exemplo: cancelRide(rideId);
+    
+    clearInterval(statusCorridaBox.dataset.intervalId); // Para a contagem de tempo
+    solicitacaoForm.classList.remove('hidden');
+    statusCorridaBox.classList.add('hidden');
+    statusCorridaBox.innerHTML = `<h3>Aguardando Condutor...</h3><p>Procurando o Moto Valdo mais próximo. <span id="status-tempo">0s</span></p><button type="button" id="cancelar-corrida-btn" class="btn danger">Cancelar Corrida</button>`;
+    alert('Corrida Cancelada.');
+});
+
+// 4. Lidar com Logout
+logoutBtn.addEventListener('click', function() {
+    localStorage.removeItem('motoValdoPassageiro');
+    isPassageiroCadastrado = false;
+    alert('Sessão encerrada. Você voltará para a tela de cadastro.');
+    // Recarrega a página para limpar o estado e o mapa
+    window.location.reload(); 
+});
+
+// 5. Link para Painel Administrativo
+adminLoginLink.addEventListener('click', function(e) {
+    e.preventDefault();
+    alert('Redirecionando para a área administrativa do Condutor/Gestão. (Link fictício: Implementação do painel de controle deve ser feita em outro projeto/pasta)');
+    // Aqui você faria o redirecionamento para o Painel Admin do Condutor
+    // window.location.href = 'https://seuprojeto.github.io/moto-valdo-admin'; 
+});
+
+
+// --- Inicialização da Aplicação ---
+document.addEventListener('DOMContentLoaded', () => {
+    getGeolocation(); // Tenta obter a localização no início
+    switchScreen();   // Mostra a tela correta (Cadastro ou Corrida)
+});

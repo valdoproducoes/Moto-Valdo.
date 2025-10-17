@@ -1,0 +1,55 @@
+let mapa = null;
+let marker = null;
+
+/**
+ * Inicializa o mapa Leaflet no elemento 'map'.
+ * @param {Object} position - Objeto {lat: number, lng: number} da localização inicial.
+ */
+function initMap(position) {
+    // Previne que o mapa seja recarregado se já existir
+    if (mapa) {
+        console.log("Mapa já inicializado.");
+        updateMapLocation(position);
+        return;
+    }
+    
+    if (!position) {
+        position = { lat: -1.4558, lng: -48.4902 }; // Posição padrão se a geolocalização falhar
+    }
+
+    // Inicializa o mapa e define a visualização para a posição
+    mapa = L.map('map').setView([position.lat, position.lng], 15);
+
+    // Adiciona a camada de mapa do OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+    }).addTo(mapa);
+    
+    // Adiciona o marcador inicial
+    marker = L.marker([position.lat, position.lng]).addTo(mapa)
+        .bindPopup("Sua Localização Atual").openPopup();
+        
+    console.log("Mapa Leaflet inicializado.");
+}
+
+/**
+ * Atualiza a posição do marcador e o centro do mapa.
+ * @param {Object} position - Objeto {lat: number, lng: number} da nova localização.
+ */
+function updateMapLocation(position) {
+    if (mapa && marker) {
+        const newLatLng = L.latLng(position.lat, position.lng);
+        marker.setLatLng(newLatLng).bindPopup("Sua Localização Atual").openPopup();
+        mapa.setView(newLatLng, mapa.getZoom()); // Centraliza o mapa na nova posição
+    } else {
+        // Se a função for chamada antes do mapa estar pronto, inicializa
+        if (document.getElementById('map').offsetParent !== null) { // Verifica se o elemento 'map' está visível
+             initMap(position);
+        }
+    }
+}
+
+// Exporta as funções para serem usadas no app.js
+window.initMap = initMap;
+window.updateMapLocation = updateMapLocation;
